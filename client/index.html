@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Farm FP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #87ceeb; font-family: system-ui, sans-serif; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; pointer-events: none; }
+  #hud { position: fixed; left: 12px; top: 12px; color: #fff; text-shadow: 0 1px 2px #000; font-size: 14px; line-height: 1.5; white-space: pre; pointer-events: none; }
+  #toolbar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  .slot { width: 64px; height: 64px; box-sizing: border-box; padding-bottom: 2px; background: rgba(0,0,0,.45) center 4px / 48px no-repeat; border: 2px solid rgba(255,255,255,.3); border-radius: 8px; color: #fff; font-size: 11px; display: flex; align-items: flex-end; justify-content: center; text-align: center; }
+  .slot.active { border-color: #ffd54a; }
+  #msg { position: fixed; top: 60%; width: 100%; text-align: center; color: #ffd54a; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0,0,0,.55); color: #fff; }
+  #start input, #start button { font-size: 18px; padding: 8px 12px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="crosshair"></div>
+<div id="hud"></div>
+<div id="msg"></div>
+<div id="toolbar"></div>
+<div id="start">
+  <h1 data-i18n="ui.title">Farm FP</h1>
+  <input id="name" data-i18n-placeholder="ui.name_placeholder" maxlength="16">
+  <button id="play" data-i18n="ui.play">Play</button>
+  <small data-i18n="ui.controls"></small>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
