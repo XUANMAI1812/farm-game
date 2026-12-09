@@ -1,11 +1,18 @@
 import * as THREE from 'three';
 import { Player } from './player.js';
 import { loadTexture } from './assets.js';
-import { loadLang, applyDom } from './i18n.js';
+import { Net, serverUrl } from './net.js';
+import { WorldView } from './world.js';
+import { TOOLS } from './tools.js';
+import { loadLang, t, applyDom } from './i18n.js';
 
-await loadLang();   // tải lang/en.json (hoặc ?lang=...)
-applyDom();         // dịch các chữ trong index.html
+const PROTOCOL_VERSION = 1;   // khớp config.PROTOCOL_VERSION ở server
 
+await loadLang();
+applyDom();
+const manifest = await (await fetch('assets/manifest.json')).json();
+
+// ---------- Cảnh 3D ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -25,12 +32,15 @@ Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 })
 sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun);
 
-const grassTex = await loadTexture('assets/textures/grass.png', 32);   // 1 lần lặp = 2 m
+const grassTex = await loadTexture('assets/' + manifest.textures.grass, 32);   // 1 lần lặp = 2 m
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(64, 64),
   new THREE.MeshStandardMaterial({ map: grassTex, color: grassTex ? 0xffffff : 0x6aa84f }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+
+const world = new WorldView(scene);
+await world.load(manifest);
 
 const player = new Player(camera, renderer.domElement);
 
@@ -40,14 +50,138 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+// ---------- Giao diện ----------
 const startEl = document.getElementById('start');
-document.getElementById('play').onclick = () => player.controls.lock();
+const hud = document.getElementById('hud');
+const msgEl = document.getElementById('msg');
+const bar = document.getElementById('toolbar');
+let msgTimer;
+function showMsg(text) {
+  msgEl.textContent = text;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { msgEl.textContent = ''; }, 1500);
+}
+
+let tool = 0;
+TOOLS.forEach((tl, i) => {
+  const d = document.createElement('div');
+  d.className = 'slot';
+  d.textContent = `${i + 1} ${t('tool.' + tl.id)}`;
+  d.style.backgroundImage = `url(assets/icons/${tl.icon}.png)`;
+  bar.appendChild(d);
+});
+function selectTool(i) {
+  tool = i;
+  [...bar.children].forEach((c, j) => c.classList.toggle('active', j === i));
+}
+selectTool(0);
+
+// ---------- Mạng: mỗi loại tin nhắn một hàm ----------
+let net = null, myId = null, inv = {}, rtt = 0, online = 0, weather = {};
+
+const handlers = {
+  welcome(m) {
+    myId = m.id;
+    camera.position.set(m.spawn.x, 1.7, m.spawn.z);   // server chọn chỗ xuất hiện
+    m.world.tiles.forEach((tile) => world.setTile(tile));
+    world.setAnimals(m.world.animals);
+    weather = m.world.weather;
+    world.setWeather(weather);
+  },
+  state(m) {
+    online = m.players.length;
+    world.setPlayers(m.players, myId);
+    world.setAnimals(m.animals);
+  },
+  tiles(m) { m.list.forEach((tile) => world.setTile(tile)); },
+  weather(m) { weather = m.weather; world.setWeather(weather); },
+  inv(m) { inv = m.inv; },
+  info(m) { showMsg(t('msg.' + m.code, m.params)); },
+  error(m) { showMsg(t('net.' + m.code)); },
+  pong(m) { rtt = performance.now() - m.c; },
+  close() { showMsg(t('net.disconnected')); },
+};
+
+function connect(name) {
+  net = new Net(serverUrl(), handlers);
+  net.ready
+    .then(() => net.send({ t: 'hello', v: PROTOCOL_VERSION, name }))
+    .catch(() => showMsg(t('net.cannot_connect')));
+}
+
+document.getElementById('play').onclick = () => {
+  if (!net) connect(document.getElementById('name').value.trim() || 'Farmer');
+  player.controls.lock();
+};
 player.controls.addEventListener('lock', () => { startEl.style.display = 'none'; });
 player.controls.addEventListener('unlock', () => { startEl.style.display = 'flex'; });
 
+// Gửi vị trí 10 lần/giây, đo ping mỗi 2 giây
+setInterval(() => {
+  if (!net || !myId) return;
+  const p = camera.position;
+  net.send({ t: 'move', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), ry: +player.yaw().toFixed(3) });
+}, 100);
+setInterval(() => net?.send({ t: 'ping', c: performance.now() }), 2000);
+
+// ---------- Nhắm và tương tác ----------
+const ray = new THREE.Raycaster();
+ray.far = 3.5;                                   // khớp REACH ở server
+const CENTER = new THREE.Vector2(0, 0);
+const marker = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 1),
+  new THREE.MeshBasicMaterial({ color: 0xffff00, wireframe: true }));
+scene.add(marker);
+let aimTile = null, aimAnimal = null;
+
+function updateAim() {
+  ray.setFromCamera(CENTER, camera);
+  aimAnimal = null;
+  const hitA = ray.intersectObjects([...world.animals.values()].map((o) => o.mesh), true)[0];
+  if (hitA) {
+    let o = hitA.object;
+    while (o && !o.userData.animalId) o = o.parent;
+    aimAnimal = o ? o.userData.animalId : null;
+  }
+  const hitG = ray.intersectObject(ground)[0];
+  aimTile = hitG ? { x: Math.floor(hitG.point.x), z: Math.floor(hitG.point.z) } : null;
+  marker.visible = !!aimTile && !aimAnimal;
+  if (aimTile) marker.position.set(aimTile.x + 0.5, 0.03, aimTile.z + 0.5);
+}
+
+addEventListener('keydown', (e) => {
+  if (!player.locked) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= TOOLS.length) selectTool(n - 1);
+  if (e.code === 'KeyR') net?.send({ t: 'act', action: 'set_rain', on: !weather.rain });
+});
+
+addEventListener('mousedown', (e) => {
+  if (!player.locked || e.button !== 0 || !net) return;
+  const tl = TOOLS[tool];
+  if (aimAnimal && tl.animal) net.send({ t: 'act', ...tl.animal, target: aimAnimal });
+  else if (aimTile && tl.tile) net.send({ t: 'act', ...tl.tile, x: aimTile.x, z: aimTile.z });
+});
+
+function drawHud() {
+  const lines = [
+    [t('hud.online', { n: online }), t('hud.ping', { ms: Math.round(rtt) }), weather.rain ? t('hud.rain') : t('hud.sunny')].join('   '),
+    Object.entries(inv).map(([item, n]) => `${t('item.' + item)}: ${n}`).join('   '),
+  ];
+  const a = aimAnimal && world.animals.get(aimAnimal);
+  if (a) {
+    lines.push(t('hud.hunger', { animal: a.kind, n: a.hunger }));
+    if (a.count) lines.push(t('hud.products', { animal: a.kind, n: a.count }));
+  }
+  hud.textContent = lines.filter(Boolean).join('\n');
+}
+
+// ---------- Vòng lặp khung hình ----------
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   player.update(dt);
+  world.update(dt);
+  updateAim();
+  drawHud();
   renderer.render(scene, camera);
 });

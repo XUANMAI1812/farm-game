@@ -1,0 +1,27 @@
+{
+  "textures": {
+    "grass": "textures/grass.png",
+    "soil_tilled": "textures/soil_tilled.png",
+    "soil_wet": "textures/soil_wet.png"
+  },
+  "crops": {
+    "corn": {
+      "models": [
+        "models/corn_stage0.glb",
+        "models/corn_stage1.glb",
+        "models/corn_stage2.glb",
+        "models/corn_stage3.glb"
+      ],
+      "heights": [0.1, 0.4, 1.2, 1.8],
+      "ripe_color": "#e6c229"
+    }
+  },
+  "animals": {
+    "chicken": {
+      "model": "models/chicken.glb",
+      "size": [0.3, 0.3, 0.4],
+      "color": "#ffffff",
+      "product": { "model": "models/egg.glb", "color": "#fff3e0" }
+    }
+  }
+}
