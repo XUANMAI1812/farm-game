@@ -1,0 +1,6 @@
+{
+  "corn": {
+    "stage_seconds": [30, 60, 90],
+    "yield": { "corn": 1 }
+  }
+}

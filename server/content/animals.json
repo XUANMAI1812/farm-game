@@ -1,0 +1,9 @@
+{
+  "chicken": {
+    "speed": 0.6,
+    "hunger_per_sec": 0.5,
+    "product": "egg",
+    "product_seconds": 60,
+    "max_products": 3
+  }
+}
