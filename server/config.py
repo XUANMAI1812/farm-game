@@ -6,7 +6,7 @@ PROTOCOL_VERSION = 1     # tăng khi đổi giao thức; client cũ sẽ bị b�
 
 # Các module tính năng trong systems/, nạp theo thứ tự. Mỗi ngày thêm một module:
 # ngày 3: "farming", ngày 5: "animals", ngày 6: "weather"
-SYSTEMS = []
+SYSTEMS = ["farming"]
 
 TICK_NET = 0.1           # 10 lần/giây: gửi vị trí, di chuyển con vật
 TICK_SIM = 1.0           # 1 lần/giây: mô phỏng cây, đất
