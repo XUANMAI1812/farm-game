@@ -7,7 +7,8 @@ from world import fail, ok
 
 
 def setup(world):
-    world.tile_actions.update(hoe=hoe, plant=plant, harvest=harvest)
+    world.tile_actions.update(hoe=hoe, plant=plant, harvest=harvest, water=water)
+    world.tickers.append(tick)
 
 
 def max_stage(world, kind):
@@ -47,3 +48,34 @@ def harvest(world, p, t, msg):
         world.give(p, item, n)
     world.put_tile(t)
     return ok("harvested", crop=c["kind"])
+
+
+# ---------------- Ngày 4 ----------------
+def water(world, p, t, msg):
+    if t["s"] != "tilled":
+        return fail("water_needs_tilled")
+    t["wet_until"] = time.time() + config.WET_SECONDS
+    world.put_tile(t)
+    return ok("watered")
+
+
+def tick(world, now):
+    """Mỗi giây: mưa làm ướt đất, đất khô dần, cây lớn khi đất ẩm."""
+    for t in list(world.tiles.values()):
+        if t["s"] != "tilled":
+            continue
+        if world.weather.get("rain"):
+            t["wet_until"] = max(t["wet_until"], now + config.WET_SECONDS)
+        wet = t["wet_until"] > now
+        if wet != t.get("shown_wet", False):     # đổi ướt <-> khô thì báo client
+            t["shown_wet"] = wet
+            world.mark(t)
+        c = t["crop"]
+        if c and wet:
+            stages = world.content["crops"][c["kind"]]["stage_seconds"]
+            if c["stage"] < len(stages):
+                c["growth"] += config.TICK_SIM
+                if c["growth"] >= stages[c["stage"]]:
+                    c["growth"] = 0.0
+                    c["stage"] += 1
+                    world.mark(t)
