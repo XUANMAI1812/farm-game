@@ -88,6 +88,12 @@ class World:
         p["inv"][item] = p["inv"].get(item, 0) + n
 
     @staticmethod
+    def hour(now=None):
+        """Giờ trong game (0.0–24.0), tính từ đồng hồ thật nên mọi phòng, mọi server đều giống nhau."""
+        now = time.time() if now is None else now
+        return (now % config.DAY_LENGTH) / config.DAY_LENGTH * 24
+
+    @staticmethod
     def dist(p, x, z):
         return math.hypot(p["x"] - x, p["z"] - z)
 

@@ -25,7 +25,8 @@ scene.background = new THREE.Color(0x87ceeb);
 scene.fog = new THREE.Fog(0x87ceeb, 30, 80);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x556b2f, 0.8));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x556b2f, 0.8);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(20, 30, 10);
 sun.castShadow = true;
@@ -84,13 +85,18 @@ selectTool(0);
 // ---------- Mạng: mỗi loại tin nhắn một hàm ----------
 let net = null, myId = null, inv = {}, money = 0, rtt = 0, online = 0, weather = {};
 let roomCode = '', objects = [], fatal = false;
+let playerName = 'Farmer', reconnectDelay = 1000, reconnectTimer = null, restarting = false;
+let serverOffset = 0, dayLength = 24 * 60;   // đồng hồ server = Date.now()/1000 + serverOffset
 const TOKEN_KEY = 'farm_token';           // token khách lưu trong trình duyệt, giữ túi đồ giữa các lần chơi
 const params = new URLSearchParams(location.search);
 document.getElementById('room').value = (params.get('room') || '').toUpperCase();
 
 const handlers = {
   welcome(m) {
+    world.reset();                                        // vào lại sau khi mất kết nối: xoá cảnh cũ
     myId = m.id;
+    serverOffset = m.s - Date.now() / 1000;
+    dayLength = m.day_length;
     roomCode = m.room;
     localStorage.setItem(TOKEN_KEY, m.token);
     params.set('room', m.room);                           // link trên thanh địa chỉ = link mời bạn bè
@@ -115,23 +121,44 @@ const handlers = {
   inv(m) { inv = m.inv; money = m.money; },
   info(m) { showMsg(t('msg.' + m.code, m.params)); },
   error(m) { fatal = true; showMsg(t('net.' + m.code), 10000); },   // lỗi khiến server đóng kết nối
-  pong(m) { rtt = performance.now() - m.c; },
-  close() { if (!fatal) showMsg(t('net.disconnected'), 10000); },
+  notice(m) {
+    restarting = m.code === 'server_restart';
+    showMsg(t('net.' + m.code), 5000);
+  },
+  pong(m) {
+    rtt = performance.now() - m.c;
+    serverOffset = m.s - (Date.now() / 1000 - rtt / 2000);         // giống NTP: giả sử đường đi = đường về
+  },
+  close() {
+    if (fatal) return;
+    const text = restarting ? t('net.server_restart') : t('net.reconnecting', { s: Math.round(reconnectDelay / 1000) });
+    showMsg(text, reconnectDelay + 500);
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connect, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 15000);          // chờ 1, 2, 4, 8, 15, 15... giây
+  },
 };
 
-function connect(name) {
+function connect() {
   net = new Net(serverUrl(), handlers);
   net.ready
-    .then(() => net.send({
-      t: 'hello', v: PROTOCOL_VERSION, name,
-      token: localStorage.getItem(TOKEN_KEY),
-      room: document.getElementById('room').value.trim().toUpperCase() || null,
-    }))
-    .catch(() => showMsg(t('net.cannot_connect')));
+    .then(() => {
+      reconnectDelay = 1000;
+      restarting = false;
+      net.send({
+        t: 'hello', v: PROTOCOL_VERSION, name: playerName,
+        token: localStorage.getItem(TOKEN_KEY),
+        room: roomCode || document.getElementById('room').value.trim().toUpperCase() || null,
+      });
+    })
+    .catch(() => {});                                             // lỗi kết nối sẽ dẫn tới close() và tự thử lại
 }
 
 document.getElementById('play').onclick = () => {
-  if (!net) connect(document.getElementById('name').value.trim() || 'Farmer');
+  if (!net) {
+    playerName = document.getElementById('name').value.trim() || 'Farmer';
+    connect();
+  }
   player.controls.lock();
 };
 player.controls.addEventListener('lock', () => { startEl.style.display = 'none'; });
@@ -185,9 +212,25 @@ addEventListener('mousedown', (e) => {
   else if (aimTile && tl.tile) net.send({ t: 'act', ...tl.tile, x: aimTile.x, z: aimTile.z });
 });
 
+// ---------- Ngày và đêm ----------
+const DAY_SKY = new THREE.Color(0x87ceeb), NIGHT_SKY = new THREE.Color(0x0b1026);
+let hour = 12;
+function updateSky() {
+  const now = Date.now() / 1000 + serverOffset;
+  hour = ((now % dayLength) / dayLength) * 24;
+  const angle = (hour / 24) * Math.PI * 2 - Math.PI / 2;       // 6h mặt trời mọc, 12h trên đỉnh, 18h lặn
+  sun.position.set(Math.cos(angle) * 40, Math.sin(angle) * 40, 10);
+  const daylight = THREE.MathUtils.clamp(Math.sin(angle) * 2 + 0.5, 0, 1);
+  sun.intensity = 1.6 * daylight;
+  hemi.intensity = 0.15 + 0.65 * daylight;                      // ban đêm vẫn đủ sáng để thấy đường
+  scene.background.copy(NIGHT_SKY).lerp(DAY_SKY, daylight);
+  scene.fog.color.copy(scene.background);
+}
+const clockText = () => `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}`;
+
 function drawHud() {
   const lines = [
-    [t('hud.online', { n: online }), t('hud.ping', { ms: Math.round(rtt) }), weather.rain ? t('hud.rain') : t('hud.sunny')].join('   '),
+    [clockText(), t('hud.online', { n: online }), t('hud.ping', { ms: Math.round(rtt) }), weather.rain ? t('hud.rain') : t('hud.sunny')].join('   '),
     [roomCode && t('hud.room', { code: roomCode }), t('hud.money', { n: money }),
       ...Object.entries(inv).map(([item, n]) => `${t('item.' + item)}: ${n}`)].filter(Boolean).join('   '),
   ];
@@ -207,6 +250,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   player.update(dt);
   world.update(dt);
+  updateSky();
   viewModel.update(dt, player.moving, clock.elapsedTime);
   updateAim();
   drawHud();

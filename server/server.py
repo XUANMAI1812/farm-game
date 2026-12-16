@@ -88,7 +88,7 @@ async def on_act(room, ws, pid, msg):
 
 
 async def on_ping(room, ws, pid, msg):
-    await send(ws, {"t": "pong", "c": msg.get("c")})
+    await send(ws, {"t": "pong", "c": msg.get("c"), "s": time.time()})
 
 
 HANDLERS = {"move": on_move, "act": on_act, "ping": on_ping}   # thêm loại tin = thêm 1 dòng
@@ -129,6 +129,7 @@ async def join(ws, hello):
     await save_player(me)
     await send(ws, {"t": "welcome", "id": pid, "room": room.code, "token": token,
                     "spawn": {"x": me["x"], "z": me["z"]}, "inv": me["inv"], "money": me["money"],
+                    "s": time.time(), "day_length": config.DAY_LENGTH,
                     "world": room.world.snapshot()})
     print(f"+ {pid} joined {room.code}, {room.online} online")
     return room, pid
@@ -220,14 +221,16 @@ async def main():
         try:
             await stop
         finally:
+            for room in rooms.values():          # báo client: server khởi động lại, hãy tự kết nối lại
+                send_room(room, {"t": "notice", "code": "server_restart"})
             for task in tasks:
                 task.cancel()
-            for room in list(rooms.values()):
-                await save_room(room)
-                for p in list(room.world.players.values()):
-                    await save_player(p)
-            storage.pool.close()
-            print("All rooms saved. Bye")
+    # Ra khỏi khối "async with serve": mọi kết nối đã đóng và handler đã lưu người chơi của nó.
+    # Giờ mới lưu các phòng rồi đóng pool database.
+    for room in list(rooms.values()):
+        await save_room(room)
+    storage.pool.close()
+    print("All rooms saved. Bye")
 
 
 if __name__ == "__main__":
