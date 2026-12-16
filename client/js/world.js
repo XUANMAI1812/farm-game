@@ -28,6 +28,10 @@ export class WorldView {
     for (const [kind, spec] of Object.entries(manifest.crops)) {
       this.cropModels[kind] = await Promise.all(spec.models.map((m) => loadModel(BASE + m)));
     }
+    this.objectModels = {};
+    for (const [kind, spec] of Object.entries(manifest.objects ?? {})) {
+      this.objectModels[kind] = await loadModel(BASE + spec.model);
+    }
     this.animalModels = {};
     for (const [kind, spec] of Object.entries(manifest.animals)) {
       this.animalModels[kind] = {
@@ -78,6 +82,28 @@ export class WorldView {
       v.crop = t.crop ? this.makeCrop(t.crop.kind, t.crop.stage) : null;
       if (v.crop) v.group.add(v.crop);
       v.cropKey = cropKey;
+    }
+  }
+
+  // ---------- Vật cố định (thùng bán hàng...) ----------
+  setObjects(list) {
+    for (const o of list) {
+      const model = this.objectModels[o.kind];
+      let mesh;
+      if (model) mesh = model.clone();
+      else {
+        const spec = this.manifest.objects?.[o.kind] ?? { size: [1, 1, 1], color: '#999999' };
+        const [w, h, d] = spec.size;
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: spec.color }));
+        mesh.position.y = h / 2;
+        mesh.castShadow = true;
+        const g = new THREE.Group();
+        g.add(mesh);
+        mesh = g;
+      }
+      mesh.position.x = o.x;
+      mesh.position.z = o.z;
+      this.scene.add(mesh);
     }
   }
 

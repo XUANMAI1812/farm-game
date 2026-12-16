@@ -21,6 +21,11 @@ export class Player {
 
   get locked() { return this.controls.isLocked; }
 
+  get moving() {
+    const k = this.keys;
+    return this.locked && !!(k.KeyW || k.KeyA || k.KeyS || k.KeyD);
+  }
+
   yaw() { return new THREE.Euler().setFromQuaternion(this.camera.quaternion, 'YXZ').y; }
 
   update(dt) {
