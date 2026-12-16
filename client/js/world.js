@@ -12,6 +12,20 @@ export class WorldView {
     this.others = new Map();   // id người chơi -> { mesh, tx, ty, tz, ry }
     this.animals = new Map();  // id con vật -> { mesh, products, count, tx, tz, hunger, kind }
     this.rain = null;
+    this.objectMeshes = [];
+  }
+
+  // Xoá mọi thứ đã vẽ, dùng khi vào lại phòng sau khi mất kết nối
+  reset() {
+    for (const v of this.tiles.values()) this.scene.remove(v.group);
+    for (const o of this.others.values()) this.scene.remove(o.mesh);
+    for (const o of this.animals.values()) this.scene.remove(o.mesh, o.products);
+    for (const m of this.objectMeshes) this.scene.remove(m);
+    this.tiles.clear();
+    this.others.clear();
+    this.animals.clear();
+    this.objectMeshes = [];
+    this.setWeather({ rain: false });
   }
 
   async load(manifest) {
@@ -104,6 +118,7 @@ export class WorldView {
       mesh.position.x = o.x;
       mesh.position.z = o.z;
       this.scene.add(mesh);
+      this.objectMeshes.push(mesh);
     }
   }
 

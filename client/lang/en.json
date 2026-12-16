@@ -51,5 +51,7 @@
   "msg.nothing_to_sell": "Nothing to sell",
   "msg.sold": "Sold {count} items for {money}",
   "net.room_not_found": "Room not found. Check the code",
-  "net.room_full": "This room is full"
+  "net.room_full": "This room is full",
+  "net.reconnecting": "Connection lost. Reconnecting in {s}s...",
+  "net.server_restart": "The server is restarting. You will be reconnected automatically"
 }

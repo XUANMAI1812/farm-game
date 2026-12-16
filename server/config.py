@@ -1,5 +1,6 @@
 """Cấu hình server. Số liệu của cây trồng, vật nuôi nằm trong content/*.json."""
 import os
+
 HOST = "0.0.0.0"
 PORT = 8765
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://farm:farmdev@localhost:5432/farm")
@@ -21,6 +22,7 @@ FARM_HALF = 16           # ô trồng được: x, z từ -16 đến 15
 REACH = 3.5              # tầm với (m)
 ACTION_COOLDOWN = 0.15   # giây tối thiểu giữa hai hành động
 WET_SECONDS = 120        # tưới một lần, đất ẩm 2 phút
+DAY_LENGTH = 24 * 60     # một ngày trong game = 24 phút thật (1 giờ game = 1 phút thật)
 
 # Con vật có sẵn khi thế giới mới tạo. area = x0, x1, z0, z1 (vùng đi lại)
 SPAWNS = [
