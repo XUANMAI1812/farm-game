@@ -12,16 +12,57 @@
         "models/corn_stage2.glb",
         "models/corn_stage3.glb"
       ],
-      "heights": [0.1, 0.4, 1.2, 1.8],
+      "heights": [
+        0.1,
+        0.4,
+        1.2,
+        1.8
+      ],
       "ripe_color": "#e6c229"
     }
   },
   "animals": {
     "chicken": {
       "model": "models/chicken.glb",
-      "size": [0.3, 0.3, 0.4],
+      "size": [
+        0.3,
+        0.3,
+        0.4
+      ],
       "color": "#ffffff",
-      "product": { "model": "models/egg.glb", "color": "#fff3e0" }
+      "product": {
+        "model": "models/egg.glb",
+        "color": "#fff3e0"
+      }
+    }
+  },
+  "held": {
+    "hoe": {
+      "model": "models/held_hoe.glb",
+      "color": "#8d6e63"
+    },
+    "seed_corn": {
+      "model": "models/held_seed_bag.glb",
+      "color": "#c8a165"
+    },
+    "watering_can": {
+      "model": "models/held_watering_can.glb",
+      "color": "#4a90d9"
+    },
+    "feed": {
+      "model": "models/held_feed_bag.glb",
+      "color": "#f5d76e"
+    }
+  },
+  "objects": {
+    "shipping_bin": {
+      "model": "models/shipping_bin.glb",
+      "size": [
+        1.0,
+        0.8,
+        0.6
+      ],
+      "color": "#8d6e63"
     }
   }
 }

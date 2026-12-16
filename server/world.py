@@ -55,11 +55,11 @@ class World:
             fn(self)
 
     # ---------------- Người chơi ----------------
-    def add_player(self, pid, name):
+    def add_player(self, pid, name, token=None, inv=None, money=0):
         self.players[pid] = {
-            "id": pid, "name": name[:16] or "Farmer",
+            "id": pid, "name": name[:16] or "Farmer", "token": token,
             "x": random.uniform(-3, 3), "y": 1.7, "z": random.uniform(4, 7), "ry": 0.0,
-            "inv": {}, "last_act": 0.0,
+            "inv": dict(inv or {}), "money": money, "last_act": 0.0,
         }
         return self.players[pid]
 
@@ -173,7 +173,7 @@ class World:
 
     def snapshot(self):
         return {"tiles": [self.tile_public(t) for t in self.tiles.values()],
-                "animals": self.animal_list(), "weather": self.weather}
+                "animals": self.animal_list(), "weather": self.weather, "objects": config.OBJECTS}
 
     # ---------------- Vòng lặp ----------------
     def tick(self, now):

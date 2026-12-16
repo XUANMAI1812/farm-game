@@ -2,26 +2,22 @@
   "ui.title": "Farm FP",
   "ui.name_placeholder": "Your name",
   "ui.play": "Play",
-  "ui.controls": "WASD move · Space jump · 1–5 tools · Left click use · R toggle rain · Esc release mouse",
-
+  "ui.controls": "WASD move · Space jump · 1–5 tools · Left click use · F sell at the bin · R toggle rain · Esc release mouse",
   "hud.online": "Online: {n}",
   "hud.ping": "Ping: {ms} ms",
   "hud.rain": "Raining",
   "hud.sunny": "Sunny",
   "hud.hunger": "{animal} · hunger {n}%",
   "hud.products": "{animal} · {n} ready",
-
   "tool.hoe": "Hoe",
   "tool.seed_corn": "Corn seed",
   "tool.watering_can": "Water",
   "tool.hand": "Hand",
   "tool.feed": "Feed",
-
   "item.corn": "Corn",
   "item.egg": "Egg",
   "crop.corn": "corn",
   "animal.chicken": "Chicken",
-
   "msg.not_joined": "Not in the game yet",
   "msg.too_fast": "Slow down a little",
   "msg.bad_request": "Invalid request",
@@ -44,8 +40,16 @@
   "msg.collected": "+{count} {item}",
   "msg.rain_on": "Rain started",
   "msg.rain_off": "Rain stopped",
-
   "net.cannot_connect": "Cannot connect to the server",
   "net.disconnected": "Disconnected. Please reload the page",
-  "net.version_mismatch": "Your game is out of date. Please reload the page"
+  "net.version_mismatch": "Your game is out of date. Please reload the page",
+  "ui.room_placeholder": "Room code (empty = new room)",
+  "hud.room": "Room {code}",
+  "hud.money": "Money: {n}",
+  "hud.sell_hint": "Press F to sell your produce",
+  "msg.too_far_from_shop": "Go closer to the shipping bin",
+  "msg.nothing_to_sell": "Nothing to sell",
+  "msg.sold": "Sold {count} items for {money}",
+  "net.room_not_found": "Room not found. Check the code",
+  "net.room_full": "This room is full"
 }

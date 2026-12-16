@@ -1,0 +1,17 @@
+# Máy dev: chỉ chạy PostgreSQL, game server vẫn chạy tay bằng python server.py
+# Chạy: docker compose -f deploy/compose.dev.yaml up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: farm
+      POSTGRES_USER: farm
+      POSTGRES_PASSWORD: farmdev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+
+volumes:
+  pgdata-dev:

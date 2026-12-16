@@ -1,7 +1,11 @@
-// Kết nối WebSocket. Địa chỉ server lấy từ ?server=... trên URL, mặc định cùng máy, cổng 8765.
+// Kết nối WebSocket. Thứ tự chọn địa chỉ server:
+// 1) ?server=... trên URL  2) máy dev (trang mở ở cổng 8000) -> cổng 8765  3) cùng tên miền, đường dẫn /ws (sau Nginx)
 export function serverUrl() {
   const q = new URLSearchParams(location.search).get('server');
-  return q || `ws://${location.hostname || 'localhost'}:8765`;
+  if (q) return q;
+  if (location.port === '8000') return `ws://${location.hostname}:8765`;
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${proto}://${location.host}/ws`;
 }
 
 export class Net {

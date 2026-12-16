@@ -1,16 +1,19 @@
 """Cấu hình server. Số liệu của cây trồng, vật nuôi nằm trong content/*.json."""
+import os
 HOST = "0.0.0.0"
 PORT = 8765
-DB_PATH = "farm.db"
-PROTOCOL_VERSION = 1     # tăng khi đổi giao thức; client cũ sẽ bị báo cần tải lại
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://farm:farmdev@localhost:5432/farm")
+PROTOCOL_VERSION = 2     # tuần 3: hello có thêm room và token
 
 # Các module tính năng trong systems/, nạp theo thứ tự. Mỗi ngày thêm một module:
 # ngày 3: "farming", ngày 5: "animals", ngày 6: "weather"
-SYSTEMS = ["farming", "animals", "weather"]
+SYSTEMS = ["farming", "animals", "weather", "shop"]
 
 TICK_NET = 0.1           # 10 lần/giây: gửi vị trí, di chuyển con vật
 TICK_SIM = 1.0           # 1 lần/giây: mô phỏng cây, đất
-SAVE_EVERY = 10          # lưu SQLite mỗi 10 giây
+SAVE_EVERY = 10          # lưu DB mỗi 10 giây
+UNLOAD_AFTER = 60        # phòng trống quá 60 giây thì lưu rồi gỡ khỏi RAM
+MAX_PLAYERS_PER_ROOM = 8
 
 MAP_LIMIT = 30.0         # người chơi đi trong khoảng ±30 m
 MAX_STEP = 1.5           # mỗi gói "move" đi tối đa 1.5 m (~15 m/s)
@@ -22,4 +25,8 @@ WET_SECONDS = 120        # tưới một lần, đất ẩm 2 phút
 # Con vật có sẵn khi thế giới mới tạo. area = x0, x1, z0, z1 (vùng đi lại)
 SPAWNS = [
     {"id": "chicken-1", "kind": "chicken", "area": [-14.0, -8.0, -14.0, -8.0]},
+]
+# Vật cố định trên bản đồ (giống nhau ở mọi phòng)
+OBJECTS = [
+    {"id": "shop", "kind": "shipping_bin", "x": 3.0, "z": 2.0},
 ]

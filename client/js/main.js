@@ -5,8 +5,9 @@ import { Net, serverUrl } from './net.js';
 import { WorldView } from './world.js';
 import { TOOLS } from './tools.js';
 import { loadLang, t, applyDom } from './i18n.js';
+import { ViewModel } from './viewmodel.js';
 
-const PROTOCOL_VERSION = 1;   // khớp config.PROTOCOL_VERSION ở server
+const PROTOCOL_VERSION = 2;   // khớp config.PROTOCOL_VERSION ở server
 
 await loadLang();
 applyDom();
@@ -43,6 +44,9 @@ const world = new WorldView(scene);
 await world.load(manifest);
 
 const player = new Player(camera, renderer.domElement);
+scene.add(camera);                               // camera phải nằm trong scene thì dụng cụ gắn vào nó mới hiện
+const viewModel = new ViewModel(camera);
+await viewModel.load(manifest, TOOLS);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -56,10 +60,10 @@ const hud = document.getElementById('hud');
 const msgEl = document.getElementById('msg');
 const bar = document.getElementById('toolbar');
 let msgTimer;
-function showMsg(text) {
+function showMsg(text, ms = 1500) {
   msgEl.textContent = text;
   clearTimeout(msgTimer);
-  msgTimer = setTimeout(() => { msgEl.textContent = ''; }, 1500);
+  msgTimer = setTimeout(() => { msgEl.textContent = ''; }, ms);
 }
 
 let tool = 0;
@@ -72,16 +76,29 @@ TOOLS.forEach((tl, i) => {
 });
 function selectTool(i) {
   tool = i;
+  viewModel.select(TOOLS[i].id);
   [...bar.children].forEach((c, j) => c.classList.toggle('active', j === i));
 }
 selectTool(0);
 
 // ---------- Mạng: mỗi loại tin nhắn một hàm ----------
-let net = null, myId = null, inv = {}, rtt = 0, online = 0, weather = {};
+let net = null, myId = null, inv = {}, money = 0, rtt = 0, online = 0, weather = {};
+let roomCode = '', objects = [], fatal = false;
+const TOKEN_KEY = 'farm_token';           // token khách lưu trong trình duyệt, giữ túi đồ giữa các lần chơi
+const params = new URLSearchParams(location.search);
+document.getElementById('room').value = (params.get('room') || '').toUpperCase();
 
 const handlers = {
   welcome(m) {
     myId = m.id;
+    roomCode = m.room;
+    localStorage.setItem(TOKEN_KEY, m.token);
+    params.set('room', m.room);                           // link trên thanh địa chỉ = link mời bạn bè
+    history.replaceState(null, '', `${location.pathname}?${params}`);
+    inv = m.inv;
+    money = m.money;
+    objects = m.world.objects;
+    world.setObjects(objects);
     camera.position.set(m.spawn.x, 1.7, m.spawn.z);   // server chọn chỗ xuất hiện
     m.world.tiles.forEach((tile) => world.setTile(tile));
     world.setAnimals(m.world.animals);
@@ -95,17 +112,21 @@ const handlers = {
   },
   tiles(m) { m.list.forEach((tile) => world.setTile(tile)); },
   weather(m) { weather = m.weather; world.setWeather(weather); },
-  inv(m) { inv = m.inv; },
+  inv(m) { inv = m.inv; money = m.money; },
   info(m) { showMsg(t('msg.' + m.code, m.params)); },
-  error(m) { showMsg(t('net.' + m.code)); },
+  error(m) { fatal = true; showMsg(t('net.' + m.code), 10000); },   // lỗi khiến server đóng kết nối
   pong(m) { rtt = performance.now() - m.c; },
-  close() { showMsg(t('net.disconnected')); },
+  close() { if (!fatal) showMsg(t('net.disconnected'), 10000); },
 };
 
 function connect(name) {
   net = new Net(serverUrl(), handlers);
   net.ready
-    .then(() => net.send({ t: 'hello', v: PROTOCOL_VERSION, name }))
+    .then(() => net.send({
+      t: 'hello', v: PROTOCOL_VERSION, name,
+      token: localStorage.getItem(TOKEN_KEY),
+      room: document.getElementById('room').value.trim().toUpperCase() || null,
+    }))
     .catch(() => showMsg(t('net.cannot_connect')));
 }
 
@@ -153,11 +174,13 @@ addEventListener('keydown', (e) => {
   const n = Number(e.key);
   if (n >= 1 && n <= TOOLS.length) selectTool(n - 1);
   if (e.code === 'KeyR') net?.send({ t: 'act', action: 'set_rain', on: !weather.rain });
+  if (e.code === 'KeyF') net?.send({ t: 'act', action: 'sell' });
 });
 
 addEventListener('mousedown', (e) => {
   if (!player.locked || e.button !== 0 || !net) return;
   const tl = TOOLS[tool];
+  viewModel.use();
   if (aimAnimal && tl.animal) net.send({ t: 'act', ...tl.animal, target: aimAnimal });
   else if (aimTile && tl.tile) net.send({ t: 'act', ...tl.tile, x: aimTile.x, z: aimTile.z });
 });
@@ -165,8 +188,11 @@ addEventListener('mousedown', (e) => {
 function drawHud() {
   const lines = [
     [t('hud.online', { n: online }), t('hud.ping', { ms: Math.round(rtt) }), weather.rain ? t('hud.rain') : t('hud.sunny')].join('   '),
-    Object.entries(inv).map(([item, n]) => `${t('item.' + item)}: ${n}`).join('   '),
+    [roomCode && t('hud.room', { code: roomCode }), t('hud.money', { n: money }),
+      ...Object.entries(inv).map(([item, n]) => `${t('item.' + item)}: ${n}`)].filter(Boolean).join('   '),
   ];
+  const bin = objects.find((o) => o.kind === 'shipping_bin');
+  if (bin && Math.hypot(camera.position.x - bin.x, camera.position.z - bin.z) < 3.5) lines.push(t('hud.sell_hint'));
   const a = aimAnimal && world.animals.get(aimAnimal);
   if (a) {
     lines.push(t('hud.hunger', { animal: a.kind, n: a.hunger }));
@@ -181,6 +207,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   player.update(dt);
   world.update(dt);
+  viewModel.update(dt, player.moving, clock.elapsedTime);
   updateAim();
   drawHud();
   renderer.render(scene, camera);

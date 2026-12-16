@@ -1,1 +1,2 @@
 websockets==14.1
+psycopg[binary,pool]==3.2.13
